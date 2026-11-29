@@ -1,0 +1,570 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBoundedStringList(arr, minLen, maxLen) {
+      return arr is list &&
+             arr.size() >= minLen &&
+             arr.size() <= maxLen &&
+             (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isInvitedByEmail(data) {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email is string &&
+             data.invitedEmails is list &&
+             request.auth.token.email.lower() in data.invitedEmails;
+    }
+
+    function isValidRole(role) {
+      return role in ['ADMIN', 'IBU', 'BAPAK', 'ANAK'];
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('activeFamilyId' in data) || (data.activeFamilyId is string && data.activeFamilyId.size() >= 1 && data.activeFamilyId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyGroup(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 16 && data.inviteCode.matches('^[A-Z0-9]+$') &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 120 &&
+             isBoundedStringList(data.memberUids, 1, 20) &&
+             isBoundedStringList(data.invitedEmails, 0, 20) &&
+             data.meetUrl is string && data.meetUrl.size() <= 300 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyInvite(data) {
+      return data.familyId is string && data.familyId.size() >= 1 && data.familyId.size() <= 128 &&
+             data.familyName is string && data.familyName.size() >= 1 && data.familyName.size() <= 60 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEmailInvite(data) {
+      return data.familyId is string && data.familyId.size() >= 1 && data.familyId.size() <= 128 &&
+             data.familyName is string && data.familyName.size() >= 1 && data.familyName.size() <= 60 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 80 &&
+             data.invitedEmail is string && data.invitedEmail.size() >= 3 && data.invitedEmail.size() <= 120 &&
+             data.assignedRole in ['IBU', 'BAPAK', 'ANAK'] &&
+             data.status in ['PENDING', 'ACCEPTED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyMember(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.familyId is string && data.familyId.size() >= 1 && data.familyId.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             isBoundedStringList(data.memberUids, 1, 20) &&
+             isBoundedStringList(data.invitedEmails, 0, 20) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             isValidRole(data.role) &&
+             data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80 &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 50000.0 &&
+             data.batteryPercent is int && data.batteryPercent >= 0 && data.batteryPercent <= 100 &&
+             data.networkLabel is string && data.networkLabel.size() >= 1 && data.networkLabel.size() <= 30 &&
+             data.liveSharing is bool &&
+             data.activeMember is bool &&
+             data.canShareLocation is bool &&
+             data.canSendChat is bool &&
+             data.canStartMeet is bool &&
+             data.canEditGeofences is bool &&
+             data.currentZoneName is string && data.currentZoneName.size() <= 80 &&
+             data.pingRequested is bool &&
+             data.pingSenderName is string && data.pingSenderName.size() <= 80 &&
+             isValidTimestamp(data.lastSeenAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJoinRequest(data) {
+      return data.requesterUid is string && data.requesterUid.size() >= 1 && data.requesterUid.size() <= 128 &&
+             data.familyId is string && data.familyId.size() >= 1 && data.familyId.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.requestedRole in ['IBU', 'BAPAK', 'ANAK'] &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGeofence(data) {
+      return data.familyId is string && data.familyId.size() >= 1 && data.familyId.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isBoundedStringList(data.memberUids, 1, 20) &&
+             isBoundedStringList(data.invitedEmails, 0, 20) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.radiusMeters is int && data.radiusMeters >= 50 && data.radiusMeters <= 10000 &&
+             data.zoneType in ['HOME', 'SCHOOL', 'WORK', 'SAFE_ZONE'] &&
+             data.active is bool &&
+             data.notifyOnEnter is bool &&
+             data.notifyOnExit is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyMessage(data) {
+      return data.familyId is string && data.familyId.size() >= 1 && data.familyId.size() <= 128 &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             isValidRole(data.senderRole) &&
+             isBoundedStringList(data.memberUids, 1, 20) &&
+             isBoundedStringList(data.invitedEmails, 0, 20) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.messageType in ['TEXT', 'MEET_INVITE', 'LOCATION_PIN', 'ALERT_PING'] &&
+             (!('meetUrl' in data) || (data.meetUrl is string && data.meetUrl.size() <= 300)) &&
+             (!('latitude' in data) || (data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0)) &&
+             (!('longitude' in data) || (data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFamilyAlert(data) {
+      return data.familyId is string && data.familyId.size() >= 1 && data.familyId.size() <= 128 &&
+             data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80 &&
+             isBoundedStringList(data.memberUids, 1, 20) &&
+             isBoundedStringList(data.invitedEmails, 0, 20) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 300 &&
+             data.alertType in ['GEOFENCE_ENTER', 'GEOFENCE_EXIT', 'PING_SOUND', 'SOS', 'SYSTEM'] &&
+             (!('zoneName' in data) || (data.zoneName is string && data.zoneName.size() <= 80)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'photoUrl', 'activeFamilyId', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'activeFamilyId', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /family_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       incoming().adminUid == request.auth.uid &&
+                       incoming().keys().hasAll(['familyId', 'familyName', 'adminUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['familyId', 'familyName', 'adminUid', 'createdAt', 'updatedAt']) &&
+                       isValidFamilyInvite(incoming()) &&
+                       exists(/databases/$(database)/documents/families/$(incoming().familyId)) &&
+                       get(/databases/$(database)/documents/families/$(incoming().familyId)).data.adminUid == request.auth.uid;
+      allow update: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       request.auth.uid == existing().adminUid &&
+                       isValidFamilyInvite(incoming()) &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().familyId == existing().familyId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['familyName', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(inviteCode) && request.auth.uid == existing().adminUid;
+    }
+
+    match /email_invites/{inviteId} {
+      allow get: if isSignedIn() &&
+                    isValidId(inviteId) &&
+                    (request.auth.uid == existing().adminUid ||
+                     (request.auth.token.email_verified == true &&
+                      request.auth.token.email is string &&
+                      existing().invitedEmail == request.auth.token.email.lower()));
+      allow list: if isSignedIn() &&
+                     (request.auth.uid == existing().adminUid ||
+                      (request.auth.token.email_verified == true &&
+                       request.auth.token.email is string &&
+                       existing().invitedEmail == request.auth.token.email.lower()));
+      allow create: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       incoming().adminUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['familyId', 'familyName', 'adminUid', 'adminName', 'invitedEmail', 'assignedRole', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['familyId', 'familyName', 'adminUid', 'adminName', 'invitedEmail', 'assignedRole', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidEmailInvite(incoming()) &&
+                       exists(/databases/$(database)/documents/families/$(incoming().familyId)) &&
+                       get(/databases/$(database)/documents/families/$(incoming().familyId)).data.adminUid == request.auth.uid;
+      allow update: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       isValidEmailInvite(incoming()) &&
+                       incoming().familyId == existing().familyId &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().invitedEmail == existing().invitedEmail &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (request.auth.uid == existing().adminUid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['assignedRole', 'status', 'familyName', 'updatedAt'])) ||
+                         (request.auth.token.email_verified == true &&
+                          request.auth.token.email is string &&
+                          existing().invitedEmail == request.auth.token.email.lower() &&
+                          existing().status == 'PENDING' &&
+                          incoming().status == 'ACCEPTED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       (request.auth.uid == existing().adminUid ||
+                        (request.auth.token.email_verified == true &&
+                         request.auth.token.email is string &&
+                         existing().invitedEmail == request.auth.token.email.lower()));
+    }
+
+    match /families/{familyId} {
+      allow get: if isSignedIn() &&
+                    isValidId(familyId) &&
+                    (request.auth.uid in existing().memberUids || isInvitedByEmail(existing()));
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+      allow create: if isSignedIn() &&
+                       isValidId(familyId) &&
+                       incoming().adminUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().keys().hasAll(['name', 'inviteCode', 'adminUid', 'adminEmail', 'memberUids', 'invitedEmails', 'meetUrl', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'inviteCode', 'adminUid', 'adminEmail', 'memberUids', 'invitedEmails', 'meetUrl', 'createdAt', 'updatedAt']) &&
+                       isValidFamilyGroup(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(familyId) &&
+                       isValidFamilyGroup(incoming()) &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().adminEmail == existing().adminEmail &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (request.auth.uid == existing().adminUid &&
+                          existing().adminUid in incoming().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'inviteCode', 'memberUids', 'invitedEmails', 'meetUrl', 'updatedAt'])) ||
+                         (isInvitedByEmail(existing()) &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+                         (request.auth.uid in existing().memberUids &&
+                          request.auth.uid != existing().adminUid &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(familyId) && request.auth.uid == existing().adminUid;
+
+      match /members/{memberUid} {
+        allow get: if isSignedIn() &&
+                      isValidId(familyId) &&
+                      isValidId(memberUid) &&
+                      (request.auth.uid in existing().memberUids || isInvitedByEmail(existing()));
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(memberUid) &&
+                         incoming().uid == memberUid &&
+                         incoming().familyId == familyId &&
+                         incoming().keys().hasAll([
+                           'uid', 'familyId', 'adminUid', 'memberUids', 'invitedEmails',
+                           'displayName', 'email', 'role', 'deviceModel',
+                           'latitude', 'longitude', 'accuracyMeters', 'batteryPercent', 'networkLabel',
+                           'liveSharing', 'activeMember', 'canShareLocation', 'canSendChat', 'canStartMeet', 'canEditGeofences',
+                           'currentZoneName', 'pingRequested', 'pingSenderName',
+                           'lastSeenAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'uid', 'familyId', 'adminUid', 'memberUids', 'invitedEmails',
+                           'displayName', 'email', 'photoUrl', 'role', 'deviceModel',
+                           'latitude', 'longitude', 'accuracyMeters', 'batteryPercent', 'networkLabel',
+                           'liveSharing', 'activeMember', 'canShareLocation', 'canSendChat', 'canStartMeet', 'canEditGeofences',
+                           'currentZoneName', 'pingRequested', 'pingSenderName',
+                           'lastSeenAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFamilyMember(incoming()) &&
+                         exists(/databases/$(database)/documents/families/$(familyId)) &&
+                         (
+                           (incoming().adminUid == request.auth.uid &&
+                            get(/databases/$(database)/documents/families/$(familyId)).data.adminUid == request.auth.uid) ||
+                           (memberUid == request.auth.uid &&
+                            incoming().adminUid == get(/databases/$(database)/documents/families/$(familyId)).data.adminUid &&
+                            request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberUids &&
+                            incoming().role != 'ADMIN')
+                         );
+        allow update: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(memberUid) &&
+                         isValidFamilyMember(incoming()) &&
+                         incoming().uid == existing().uid &&
+                         incoming().familyId == existing().familyId &&
+                         incoming().adminUid == existing().adminUid &&
+                         incoming().email == existing().email &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (request.auth.uid == existing().adminUid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'activeMember', 'canShareLocation', 'canSendChat', 'canStartMeet', 'canEditGeofences', 'memberUids', 'invitedEmails', 'pingRequested', 'pingSenderName', 'updatedAt'])) ||
+                           (request.auth.uid == memberUid &&
+                            request.auth.uid in existing().memberUids &&
+                            existing().activeMember == true &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'deviceModel', 'latitude', 'longitude', 'accuracyMeters', 'batteryPercent', 'networkLabel', 'liveSharing', 'currentZoneName', 'pingRequested', 'pingSenderName', 'lastSeenAt', 'updatedAt'])) ||
+                           (request.auth.uid in existing().memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['pingRequested', 'pingSenderName', 'updatedAt'])) ||
+                           (isInvitedByEmail(existing()) &&
+                            !(request.auth.uid in existing().memberUids) &&
+                            request.auth.uid in incoming().memberUids &&
+                            incoming().memberUids.hasAll(existing().memberUids) &&
+                            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+        allow delete: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(memberUid) &&
+                         (request.auth.uid == existing().adminUid || request.auth.uid == memberUid);
+      }
+
+      match /join_requests/{requesterUid} {
+        allow get: if isSignedIn() &&
+                      isValidId(familyId) &&
+                      isValidId(requesterUid) &&
+                      (request.auth.uid == requesterUid || request.auth.uid == existing().adminUid);
+        allow list: if isSignedIn() &&
+                       (request.auth.uid == existing().adminUid || request.auth.uid == existing().requesterUid);
+        allow create: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(requesterUid) &&
+                         request.auth.uid == requesterUid &&
+                         incoming().requesterUid == request.auth.uid &&
+                         incoming().familyId == familyId &&
+                         incoming().status == 'PENDING' &&
+                         incoming().keys().hasAll(['requesterUid', 'familyId', 'adminUid', 'email', 'displayName', 'requestedRole', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['requesterUid', 'familyId', 'adminUid', 'email', 'displayName', 'requestedRole', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidJoinRequest(incoming()) &&
+                         exists(/databases/$(database)/documents/families/$(familyId)) &&
+                         get(/databases/$(database)/documents/families/$(familyId)).data.adminUid == incoming().adminUid;
+        allow update: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(requesterUid) &&
+                         isValidJoinRequest(incoming()) &&
+                         incoming().requesterUid == existing().requesterUid &&
+                         incoming().familyId == existing().familyId &&
+                         incoming().adminUid == existing().adminUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         request.auth.uid == existing().adminUid &&
+                         existing().status == 'PENDING' &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(requesterUid) &&
+                         (request.auth.uid == existing().adminUid || request.auth.uid == existing().requesterUid);
+      }
+
+      match /geofences/{geofenceId} {
+        allow get: if isSignedIn() &&
+                      isValidId(familyId) &&
+                      isValidId(geofenceId) &&
+                      (request.auth.uid in existing().memberUids || isInvitedByEmail(existing()));
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(geofenceId) &&
+                         incoming().familyId == familyId &&
+                         incoming().createdByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'familyId', 'adminUid', 'createdByUid', 'memberUids', 'invitedEmails',
+                           'name', 'latitude', 'longitude', 'radiusMeters', 'zoneType',
+                           'active', 'notifyOnEnter', 'notifyOnExit', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'familyId', 'adminUid', 'createdByUid', 'memberUids', 'invitedEmails',
+                           'name', 'latitude', 'longitude', 'radiusMeters', 'zoneType',
+                           'active', 'notifyOnEnter', 'notifyOnExit', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidGeofence(incoming()) &&
+                         exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)) &&
+                         (get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.role == 'ADMIN' ||
+                          get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.canEditGeofences == true);
+        allow update: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(geofenceId) &&
+                         isValidGeofence(incoming()) &&
+                         incoming().familyId == existing().familyId &&
+                         incoming().adminUid == existing().adminUid &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (request.auth.uid == existing().adminUid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'latitude', 'longitude', 'radiusMeters', 'zoneType', 'active', 'notifyOnEnter', 'notifyOnExit', 'memberUids', 'invitedEmails', 'updatedAt'])) ||
+                           (request.auth.uid in existing().memberUids &&
+                            exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)) &&
+                            get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.canEditGeofences == true &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'latitude', 'longitude', 'radiusMeters', 'zoneType', 'active', 'notifyOnEnter', 'notifyOnExit', 'updatedAt'])) ||
+                           (isInvitedByEmail(existing()) &&
+                            !(request.auth.uid in existing().memberUids) &&
+                            request.auth.uid in incoming().memberUids &&
+                            incoming().memberUids.hasAll(existing().memberUids) &&
+                            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+        allow delete: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(geofenceId) &&
+                         (request.auth.uid == existing().adminUid ||
+                          (request.auth.uid in existing().memberUids &&
+                           exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)) &&
+                           get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.canEditGeofences == true));
+      }
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+                      isValidId(familyId) &&
+                      isValidId(messageId) &&
+                      (request.auth.uid in existing().memberUids || isInvitedByEmail(existing()));
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(messageId) &&
+                         incoming().familyId == familyId &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'familyId', 'senderUid', 'senderName', 'senderRole', 'memberUids', 'invitedEmails',
+                           'text', 'messageType', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'familyId', 'senderUid', 'senderName', 'senderRole', 'memberUids', 'invitedEmails',
+                           'text', 'messageType', 'meetUrl', 'latitude', 'longitude', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFamilyMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)) &&
+                         get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.activeMember == true &&
+                         (get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.canSendChat == true ||
+                          incoming().messageType == 'MEET_INVITE' ||
+                          incoming().messageType == 'ALERT_PING');
+        allow update: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(messageId) &&
+                         isValidFamilyMessage(incoming()) &&
+                         incoming().familyId == existing().familyId &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (request.auth.uid in existing().memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'invitedEmails', 'updatedAt'])) ||
+                           (isInvitedByEmail(existing()) &&
+                            !(request.auth.uid in existing().memberUids) &&
+                            request.auth.uid in incoming().memberUids &&
+                            incoming().memberUids.hasAll(existing().memberUids) &&
+                            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+        allow delete: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(messageId) &&
+                         (request.auth.uid == existing().senderUid ||
+                          (exists(/databases/$(database)/documents/families/$(familyId)) &&
+                           get(/databases/$(database)/documents/families/$(familyId)).data.adminUid == request.auth.uid));
+      }
+
+      match /alerts/{alertId} {
+        allow get: if isSignedIn() &&
+                      isValidId(familyId) &&
+                      isValidId(alertId) &&
+                      (request.auth.uid in existing().memberUids || isInvitedByEmail(existing()));
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(alertId) &&
+                         incoming().familyId == familyId &&
+                         incoming().actorUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'familyId', 'actorUid', 'actorName', 'memberUids', 'invitedEmails',
+                           'title', 'body', 'alertType', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'familyId', 'actorUid', 'actorName', 'memberUids', 'invitedEmails',
+                           'title', 'body', 'alertType', 'zoneName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFamilyAlert(incoming()) &&
+                         exists(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)) &&
+                         get(/databases/$(database)/documents/families/$(familyId)/members/$(request.auth.uid)).data.activeMember == true;
+        allow update: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(alertId) &&
+                         isValidFamilyAlert(incoming()) &&
+                         incoming().familyId == existing().familyId &&
+                         incoming().actorUid == existing().actorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (request.auth.uid in existing().memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'invitedEmails', 'updatedAt'])) ||
+                           (isInvitedByEmail(existing()) &&
+                            !(request.auth.uid in existing().memberUids) &&
+                            request.auth.uid in incoming().memberUids &&
+                            incoming().memberUids.hasAll(existing().memberUids) &&
+                            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+        allow delete: if isSignedIn() &&
+                         isValidId(familyId) &&
+                         isValidId(alertId) &&
+                         exists(/databases/$(database)/documents/families/$(familyId)) &&
+                         get(/databases/$(database)/documents/families/$(familyId)).data.adminUid == request.auth.uid;
+      }
+    }
+  }
+}

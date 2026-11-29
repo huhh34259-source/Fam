@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile and active family pointer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID." },
+        "email": { "type": "string", "description": "Verified Google Gmail address." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "photoUrl": { "type": "string", "description": "Optional Google profile photo URL." },
+        "activeFamilyId": { "type": "string", "description": "Optional active family ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "FamilyGroup": {
+      "title": "FamilyGroup",
+      "description": "Family circle managed by Admin Utama with member UIDs, invited Gmail addresses, and Google Meet room URL.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "invitedEmails": { "type": "array" },
+        "meetUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "inviteCode", "adminUid", "adminEmail", "memberUids", "invitedEmails", "meetUrl", "createdAt", "updatedAt"]
+    },
+    "FamilyInviteLookup": {
+      "title": "FamilyInviteLookup",
+      "description": "Invite code lookup record for joining a family group with Admin approval.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "familyName": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "familyName", "adminUid", "createdAt", "updatedAt"]
+    },
+    "EmailInvite": {
+      "title": "EmailInvite",
+      "description": "Gmail invitation created by Admin Utama for Ibu, Bapak, or Anak.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "familyName": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "adminName": { "type": "string" },
+        "invitedEmail": { "type": "string" },
+        "assignedRole": { "type": "string", "enum": ["IBU", "BAPAK", "ANAK"] },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "familyName", "adminUid", "adminName", "invitedEmail", "assignedRole", "status", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Live GPS location, device telemetry, family role, and Admin-managed access permissions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "familyId": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "invitedEmails": { "type": "array" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "IBU", "BAPAK", "ANAK"] },
+        "deviceModel": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "batteryPercent": { "type": "integer" },
+        "networkLabel": { "type": "string" },
+        "liveSharing": { "type": "boolean" },
+        "activeMember": { "type": "boolean" },
+        "canShareLocation": { "type": "boolean" },
+        "canSendChat": { "type": "boolean" },
+        "canStartMeet": { "type": "boolean" },
+        "canEditGeofences": { "type": "boolean" },
+        "currentZoneName": { "type": "string" },
+        "pingRequested": { "type": "boolean" },
+        "pingSenderName": { "type": "string" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "familyId", "adminUid", "memberUids", "invitedEmails",
+        "displayName", "email", "role", "deviceModel",
+        "latitude", "longitude", "accuracyMeters", "batteryPercent", "networkLabel",
+        "liveSharing", "activeMember", "canShareLocation", "canSendChat", "canStartMeet", "canEditGeofences",
+        "currentZoneName", "pingRequested", "pingSenderName",
+        "lastSeenAt", "createdAt", "updatedAt"
+      ]
+    },
+    "JoinRequest": {
+      "title": "JoinRequest",
+      "description": "Pending membership request submitted via family invite code for Admin approval.",
+      "type": "object",
+      "properties": {
+        "requesterUid": { "type": "string" },
+        "familyId": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "requestedRole": { "type": "string", "enum": ["IBU", "BAPAK", "ANAK"] },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requesterUid", "familyId", "adminUid", "email", "displayName", "requestedRole", "status", "createdAt", "updatedAt"]
+    },
+    "GeofenceZone": {
+      "title": "GeofenceZone",
+      "description": "Circular geofence safe zone for real-time family safety alerts.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "invitedEmails": { "type": "array" },
+        "name": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "radiusMeters": { "type": "integer" },
+        "zoneType": { "type": "string", "enum": ["HOME", "SCHOOL", "WORK", "SAFE_ZONE"] },
+        "active": { "type": "boolean" },
+        "notifyOnEnter": { "type": "boolean" },
+        "notifyOnExit": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "familyId", "adminUid", "createdByUid", "memberUids", "invitedEmails",
+        "name", "latitude", "longitude", "radiusMeters", "zoneType",
+        "active", "notifyOnEnter", "notifyOnExit", "createdAt", "updatedAt"
+      ]
+    },
+    "FamilyMessage": {
+      "title": "FamilyMessage",
+      "description": "Real-time family chat messages, Google Meet invites, and live location pins.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["ADMIN", "IBU", "BAPAK", "ANAK"] },
+        "memberUids": { "type": "array" },
+        "invitedEmails": { "type": "array" },
+        "text": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["TEXT", "MEET_INVITE", "LOCATION_PIN", "ALERT_PING"] },
+        "meetUrl": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "senderUid", "senderName", "senderRole", "memberUids", "invitedEmails", "text", "messageType", "createdAt", "updatedAt"]
+    },
+    "FamilyAlert": {
+      "title": "FamilyAlert",
+      "description": "Real-time geofence transitions, sound ping alerts, and emergency notices.",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "invitedEmails": { "type": "array" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "alertType": { "type": "string", "enum": ["GEOFENCE_ENTER", "GEOFENCE_EXIT", "PING_SOUND", "SOS", "SYSTEM"] },
+        "zoneName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["familyId", "actorUid", "actorName", "memberUids", "invitedEmails", "title", "body", "alertType", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account documents scoped by Firebase Auth UID."
+    },
+    "/families/{familyId}": {
+      "schema": { "$ref": "#/entities/FamilyGroup" },
+      "description": "Family circle metadata, membership, and Google Meet room configuration."
+    },
+    "/family_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/FamilyInviteLookup" },
+      "description": "Direct invite code lookup documents (get-only, non-listable)."
+    },
+    "/email_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/EmailInvite" },
+      "description": "Pending Gmail invitations queryable by invitedEmail or adminUid."
+    },
+    "/families/{familyId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Real-time member GPS locations, telemetry, roles, and Admin permissions."
+    },
+    "/families/{familyId}/join_requests/{requesterUid}": {
+      "schema": { "$ref": "#/entities/JoinRequest" },
+      "description": "Pending invite-code join requests awaiting Admin approval."
+    },
+    "/families/{familyId}/geofences/{geofenceId}": {
+      "schema": { "$ref": "#/entities/GeofenceZone" },
+      "description": "Geofence safe zones for real-time entry/exit monitoring."
+    },
+    "/families/{familyId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/FamilyMessage" },
+      "description": "Real-time family chat and Google Meet invitations."
+    },
+    "/families/{familyId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/FamilyAlert" },
+      "description": "Real-time geofence and emergency alert notifications."
+    }
+  }
+}

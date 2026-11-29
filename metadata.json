@@ -1,0 +1,6 @@
+{
+  "name": "Hub Keluarga",
+  "description": "Aplikasi pelacakan lokasi GPS keluarga real-time dengan geofencing, chat, notifikasi, Google Meet, dan kontrol admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

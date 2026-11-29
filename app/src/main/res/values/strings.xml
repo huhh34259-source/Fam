@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Hub Keluarga</string>
+    <string name="hub_header_title">Hub Keluarga</string>
+    <string name="hub_header_subtitle">Pelacakan Keluarga Real-Time</string>
+    <string name="sign_in_title">Masuk dengan Akun Gmail</string>
+    <string name="sign_in_subtitle">Pantau lokasi langsung Ibu, Bapak, dan Anak dengan geofencing aman, chat keluarga, dan Google Meet.</string>
+    <string name="sign_in_button">Masuk dengan Google</string>
+    <string name="map_mode_peta">Peta</string>
+    <string name="map_mode_satelit">Satelit</string>
+    <string name="action_chat">Kirim Chat Keluarga</string>
+    <string name="action_meet">Panggilan Google Meet</string>
+    <string name="action_geofence">Geofencing &amp; Zona Aman</string>
+    <string name="action_ping_sound">Bunyikan Notif &amp; Ping</string>
+    <string name="action_admin_access">Kontrol Akses Admin</string>
+    <string name="notif_channel_name">Peringatan Hub Keluarga</string>
+    <string name="notif_channel_desc">Notifikasi geofencing real-time, ping darurat, dan pesan keluarga</string>
+</resources>
